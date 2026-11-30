@@ -6,7 +6,7 @@
 #include <exception>
 
 #include "Finance.h"
-#include "LoanProduct.h"
+#include "LoanSystem.h"
 
 namespace {
 
@@ -41,6 +41,22 @@ int readInt(const std::string& prompt) {
     }
 }
 
+double readDouble(const std::string& prompt) {
+    while (true) {
+        std::string text = readLine(prompt);
+        std::replace(text.begin(), text.end(), ',', '.');
+        try {
+            std::size_t pos = 0;
+            double value = std::stod(text, &pos);
+            if (pos == text.size()) {
+                return value;
+            }
+        } catch (const std::exception&) {
+        }
+        std::cout << "Помилка: введіть число (наприклад, 15000.50).\n";
+    }
+}
+
 // ---------- відображення ----------
 
 void printProduct(int number, const LoanProduct& product) {
@@ -49,34 +65,82 @@ void printProduct(int number, const LoanProduct& product) {
               << product.maxTermMonths() << " міс. (мінімальний бал " << product.minScore() << ")\n";
 }
 
+void printApplications(const std::vector<const Application*>& applications) {
+    if (applications.empty()) {
+        std::cout << "Заявок немає.\n";
+        return;
+    }
+    for (const Application* app : applications) {
+        std::cout << "№" << app->id() << " | " << app->client().getFullName()
+                  << " | " << app->product().getName()
+                  << " | " << formatMoney(app->amount()) << " грн, " << app->termMonths() << " міс."
+                  << " | " << toString(app->stage())
+                  << '\n';
+    }
+}
+
 // ---------- сценарії меню ----------
 
-void productsFlow() {
-    ConsumerLoan consumer;
-    AutoLoan car;
-    MortgageLoan mortgage;
+void productsFlow(const LoanSystem& system) {
     std::cout << "\nКредитні продукти:\n";
-    printProduct(1, consumer);
-    printProduct(2, car);
-    printProduct(3, mortgage);
+    int number = 1;
+    for (const auto& product : system.products()) {
+        printProduct(number++, *product);
+    }
+}
+
+void submitFlow(LoanSystem& system) {
+    productsFlow(system);
+    std::string name = readLine("ПІБ клієнта: ");
+    std::string passport = readLine("Номер паспорта: ");
+    int age = readInt("Вік: ");
+    double income = readDouble("Щомісячний дохід, грн: ");
+    double obligations = readDouble("Поточні щомісячні платежі за іншими кредитами, грн: ");
+    int history = readInt("Кредитна історія (1 — добра, 2 — відсутня, 3 — негативна): ");
+    if (history < 1 || history > 3) {
+        std::cout << "Помилка: оберіть 1, 2 або 3.\n";
+        return;
+    }
+    int product = readInt("Номер продукту: ");
+    double amount = readDouble("Сума кредиту, грн: ");
+    int term = readInt("Строк, міс.: ");
+
+    static const CreditHistory histories[] = {CreditHistory::Good, CreditHistory::None, CreditHistory::Bad};
+    Client client(name, passport, age, income, obligations, histories[history - 1]);
+    std::string message;
+    system.submitApplication(client, product - 1, amount, term, message);
+    std::cout << message << '\n';
+}
+
+void listFlow(const LoanSystem& system) {
+    std::vector<const Application*> all;
+    for (const Application& app : system.applications()) {
+        all.push_back(&app);
+    }
+    printApplications(all);
 }
 
 void printMenu() {
     std::cout << "\n=== Оформлення та видача кредиту ===\n"
               << "1. Кредитні продукти\n"
+              << "2. Подати заявку\n"
+              << "3. Список заявок\n"
               << "0. Вихід\n";
 }
 
 }  // namespace
 
 int main() {
+    LoanSystem system;
 
     bool running = true;
     while (running) {
         printMenu();
         int choice = readInt("Ваш вибір: ");
         switch (choice) {
-            case 1: productsFlow(); break;
+            case 1: productsFlow(system); break;
+            case 2: submitFlow(system); break;
+            case 3: listFlow(system); break;
             case 0:
                 running = false;
                 break;
