@@ -76,6 +76,9 @@ void printApplications(const std::vector<const Application*>& applications) {
                   << " | " << formatMoney(app->amount()) << " грн, " << app->termMonths() << " міс."
                   << " | " << toString(app->stage())
                   << '\n';
+        if (!app->note().empty()) {
+            std::cout << "     ↳ " << app->note() << '\n';
+        }
     }
 }
 
@@ -112,6 +115,20 @@ void submitFlow(LoanSystem& system) {
     std::cout << message << '\n';
 }
 
+void verifyFlow(LoanSystem& system) {
+    int id = readInt("ID заявки: ");
+    std::string message;
+    system.verifyClient(id, message);
+    std::cout << message << '\n';
+}
+
+void blacklistFlow(LoanSystem& system) {
+    std::string passport = readLine("Номер паспорта для чорного списку: ");
+    std::string message;
+    system.addToBlacklist(passport, message);
+    std::cout << message << '\n';
+}
+
 void listFlow(const LoanSystem& system) {
     std::vector<const Application*> all;
     for (const Application& app : system.applications()) {
@@ -125,6 +142,8 @@ void printMenu() {
               << "1. Кредитні продукти\n"
               << "2. Подати заявку\n"
               << "3. Список заявок\n"
+              << "4. Перевірити дані клієнта\n"
+              << "5. Додати паспорт до чорного списку\n"
               << "0. Вихід\n";
 }
 
@@ -141,6 +160,8 @@ int main() {
             case 1: productsFlow(system); break;
             case 2: submitFlow(system); break;
             case 3: listFlow(system); break;
+            case 4: verifyFlow(system); break;
+            case 5: blacklistFlow(system); break;
             case 0:
                 running = false;
                 break;
