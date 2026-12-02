@@ -42,3 +42,8 @@ void Application::setStage(Stage stage) { stage_ = stage; }
 
 const std::string& Application::note() const { return note_; }
 void Application::setNote(const std::string& note) { note_ = note; }
+
+int Application::score() const { return score_; }
+double Application::monthlyPayment() const { return monthlyPayment_; }
+void Application::setScore(int score) { score_ = score; }
+void Application::setMonthlyPayment(double payment) { monthlyPayment_ = payment; }

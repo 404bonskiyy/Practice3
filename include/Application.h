@@ -43,6 +43,11 @@ public:
     const std::string& note() const;
     void setNote(const std::string& note);
 
+    int score() const;  // -1, якщо скоринг ще не проводився
+    double monthlyPayment() const;
+    void setScore(int score);
+    void setMonthlyPayment(double payment);
+
 private:
     int id_;
     Client client_;
@@ -51,4 +56,6 @@ private:
     int termMonths_;
     Stage stage_;
     std::string note_;
+    int score_ = -1;
+    double monthlyPayment_ = 0.0;
 };
