@@ -173,3 +173,60 @@ bool LoanSystem::addToBlacklist(const std::string& passportNo, std::string& mess
 bool LoanSystem::isBlacklisted(const std::string& passportNo) const {
     return blacklist_.count(passportNo) > 0;
 }
+
+// ---------- етап 3: скоринг і рішення ----------
+
+bool LoanSystem::scoreApplication(int id, std::string& message) {
+    Application* app = findApplication(id);
+    if (app == nullptr) {
+        message = notFound(id);
+        return false;
+    }
+    if (app->stage() != Stage::Verified) {
+        message = "Скоринг неможливий: заявка на етапі «" + toString(app->stage()) +
+                  "», потрібна перевірка даних.";
+        return false;
+    }
+
+    const Client& client = app->client();
+    const LoanProduct& product = app->product();
+    const double payment = annuityPayment(app->amount(), product.annualRatePercent(), app->termMonths());
+    // Частка доходу, яку займуть усі щомісячні платежі разом із новим
+    const double load = (payment + client.getMonthlyObligations()) / client.getMonthlyIncome();
+    app->setMonthlyPayment(payment);
+
+    // Жорсткі правила: відмова без підрахунку балів
+    if (client.getCreditHistory() == CreditHistory::Bad) {
+        reject(*app, "Відмова: негативна кредитна історія.");
+        message = app->note();
+        return false;
+    }
+    if (load > 0.5) {
+        reject(*app, "Відмова: щомісячні платежі становитимуть " +
+                     std::to_string(static_cast<int>(load * 100)) + "% доходу (максимум 50%).");
+        message = app->note();
+        return false;
+    }
+
+    // Бали: навантаження на дохід (до 50) + кредитна історія (до 35) + вік (до 15)
+    int score = 0;
+    score += load <= 0.3 ? 50 : (load <= 0.4 ? 35 : 15);
+    score += client.getCreditHistory() == CreditHistory::Good ? 35 : 15;
+    score += (client.getAge() >= 25 && client.getAge() <= 55) ? 15 : 5;
+    app->setScore(score);
+
+    if (score < product.minScore()) {
+        reject(*app, "Відмова: скоринговий бал " + std::to_string(score) +
+                     " нижчий за мінімальний " + std::to_string(product.minScore()) + ".");
+        message = app->note();
+        return false;
+    }
+
+    app->setStage(Stage::Approved);
+    app->setNote("Схвалено зі скоринговим балом " + std::to_string(score) + ".");
+    message = "Заявку схвалено: бал " + std::to_string(score) + " (мінімум " +
+              std::to_string(product.minScore()) + "). Щомісячний платіж: " +
+              formatMoney(payment) + " грн.";
+    log("Схвалено заявку №" + std::to_string(id) + " (бал " + std::to_string(score) + ")");
+    return true;
+}

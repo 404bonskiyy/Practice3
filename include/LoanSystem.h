@@ -33,6 +33,9 @@ public:
     bool addToBlacklist(const std::string& passportNo, std::string& message);
     bool isBlacklisted(const std::string& passportNo) const;
 
+    // Етап 3. Скоринг і рішення (лише після перевірки даних)
+    bool scoreApplication(int id, std::string& message);
+
 private:
     Application* findApplication(int id);
     void log(const std::string& event);
